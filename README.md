@@ -445,6 +445,7 @@ its options, and worked examples. If the project referencing `Memory.Introspect`
     offline-reports.md           self-tracing.md             large-processes.md
     diagnostic-ports.md          diagnostics-endpoint.md     ci-and-tests.md
     gc-pauses.md                 api-reference.md            troubleshooting.md
+    heap-diff.md
 ```
 
 There is nothing to configure. No `.claude` folder means the extraction does nothing, and the
@@ -467,7 +468,7 @@ The plumbing is two files:
 
 The targets *filename* must stay `Memory.Introspect.targets` (= the `<PackageId>`) for NuGet to
 auto-import it; the install folder name is `memory-introspect` (the `name:` in `SKILL.md`) and
-is set by `_SkillsPackageId` inside the targets file.
+is set by `_MISkillsPackageId` inside the targets file.
 
 ### Keeping the skill in sync
 
