@@ -12,6 +12,7 @@ description: Complete public API surface of Memory.Introspect — every type and
 | `Memory.Introspect` | `MemoryIntrospector`, `MemoryIntrospectorOptions`, `MemoryGraphResult`, `Dumper` |
 | `Memory.Introspect.Trace` | Everything tracing: options, results, reports, profiles, keywords, helpers |
 | `Memory.Introspect.GcPauses` | `GcPauseMonitor`, its options, `GcPause` and the detailed capture report |
+| `Memory.Introspect.HeapAnalysis` | `HeapSummary`, `HeapDiff`, `HeapDiffOptions`, `HeapDiffResult`, `HeapRetentionAnalyzer`, `HeapDiffReport` |
 | `Memory.Introspect.Diagnostics.NETCore.Client` | `EventPipeProvider` (and the IPC client internals) |
 
 ## `MemoryIntrospector`
@@ -263,6 +264,56 @@ class MemoryGraphResult
 partial class Dumper
 {
     enum CollectionType { Full, Heap, Mini, Triage }
+}
+```
+
+## Heap diff (`Memory.Introspect.HeapAnalysis`)
+
+```csharp
+readonly record struct HeapTypeTotals(long Count, long Bytes);
+
+class HeapSummary
+{
+    string Label; long HeapBytes; long Objects; long References; bool Sampled;
+    Dictionary<string, HeapTypeTotals> Types;
+
+    static HeapSummary FromFile(string gcdumpPath, string label = null);
+    static HeapSummary FromFileCached(string gcdumpPath, string label = null, string cachePath = null); // <name>.summary.json
+    static HeapSummary FromGraph(MemoryGraph graph, float[] countMultipliersByType = null, string label = null);
+    void Save(string path); static HeapSummary Load(string path);
+}
+
+static class HeapDiff
+{
+    static HeapDiffResult Compare(IReadOnlyList<HeapSummary> snapshots, HeapDiffOptions options = null);
+    static HeapDiffResult CompareFiles(IReadOnlyList<string> gcdumpPaths, HeapDiffOptions options = null, bool cacheSummaries = false);
+}
+
+class HeapDiffOptions { double SteadyShare = 0.75; long MinDeltaBytes = 256K; long MinDeltaCount = 1000;
+                        int RetainedTypes = 12; int RetainedTypesByCount = 3; int PathsPerType = 5; int ReferrersPerType = 6; }
+
+class HeapDiffResult
+{
+    IReadOnlyList<HeapSummary> Snapshots;
+    IReadOnlyList<HeapTypeChange> Changes, SteadyRisers, SteadyRisersByCount;
+    IReadOnlyDictionary<string, HeapRetention> RetentionFirst, RetentionLast;
+}
+
+record HeapTypeChange(string Type, IReadOnlyList<HeapTypeTotals> Series, long DeltaBytes, long DeltaCount, double RisingShare, bool Steady);
+record HeapRetention(string Type, HeapTypeTotals Totals, IReadOnlyList<HeapReferrer> Referrers, IReadOnlyList<HeapRetentionPath> Paths);
+readonly record struct HeapReferrer(string Type, long References);
+record HeapRetentionPath(IReadOnlyList<string> Hops, HeapTypeTotals Totals) { string Display; }
+
+static class HeapRetentionAnalyzer
+{
+    const string NO_ROOT_PATH;
+    static IReadOnlyDictionary<string, HeapRetention> FromFile(string gcdumpPath, IEnumerable<string> types, int paths = 5, int referrers = 6);
+    static IReadOnlyDictionary<string, HeapRetention> Find(MemoryGraph graph, IEnumerable<string> types, int paths = 5, int referrers = 6);
+}
+
+static class HeapDiffReport
+{
+    static void WriteMarkdown(TextWriter output, HeapDiffResult result, int top = 40, int headingLevel = 2);
 }
 ```
 

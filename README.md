@@ -39,6 +39,7 @@ Everything the library does is also available interactively, in a terminal UI, a
 dotnet tool install --global Memory.Introspect.Tool
 memory-introspect                        # pick a process in the UI
 memory-introspect --pid 1234 --output ./captures
+memory-introspect diff h0.gcdump h1.gcdump h2.gcdump --out heap-diff.md   # no UI: compare heap snapshots
 ```
 
 | View | What it does |
@@ -50,6 +51,8 @@ memory-introspect --pid 1234 --output ./captures
 | **Allocations** | Which types were allocated, and with call stacks enabled, from where. |
 | **GC Pauses** | Watches for long GC pauses and explains each one; can escalate into a detailed capture. Cancel stops it. |
 | **Analyze** | Top methods, allocations or GC pauses of an existing `.nettrace`, and conversion to speedscope / Chromium. |
+
+`memory-introspect diff` compares `.gcdump` files without the UI, so it runs in a script or a CI job: see [Finding a leak: comparing heap snapshots](#finding-a-leak-comparing-heap-snapshots).
 
 Keys: `Tab` moves between controls, `F2` runs the current view, `F4` cancels it, `F10` quits. These are function keys on purpose, so they still work in a browser-based terminal (for example the EC2 Session Manager console), where `Ctrl+R`, `F5` and `Ctrl+Q` belong to the browser. Captures are written to the current folder unless `--output` says otherwise.
 
@@ -287,6 +290,41 @@ Prefer short durations. `AllocationReport.HasCallStacks` tells you whether a giv
 carries them; asking a rundown-less trace for stacks yields unnamed `?` frames rather than an
 error.
 
+### Finding a leak: comparing heap snapshots
+
+Two or more `.gcdump` files taken at the same point of a workload say what *grows*, and for each
+type that keeps growing, what holds it:
+
+```csharp
+using Memory.Introspect.HeapAnalysis;
+
+var diff = HeapDiff.CompareFiles(new[] { "h0.gcdump", "h1.gcdump", "h2.gcdump", "h3.gcdump" });
+
+foreach (var riser in diff.SteadyRisers.Take(5))
+{
+    Console.WriteLine($"{riser.Type}: +{riser.DeltaCount:N0} objects, +{riser.DeltaBytes / 1048576.0:0.0} MB");
+
+    if (diff.RetentionLast.TryGetValue(riser.Type, out var retention))
+        Console.WriteLine("  held by " + retention.Paths[0].Display);
+}
+
+using var report = File.CreateText("heap-diff.md");
+HeapDiffReport.WriteMarkdown(report, diff);
+```
+
+A **steady riser** is a type whose count rose in at least three quarters of the steps. For the
+largest of them the result carries their retention in the first and the last dump: every
+reference to them counted by the referring type, and the shortest paths from a GC root, from
+static fields and handles before stack locals:
+
+```
+[static vars] → [static var System.Collections.Generic.List<MyApp.Entry>.Records] → System.Collections.Generic.List<MyApp.Entry> → MyApp.Entry[]
+```
+
+`HeapSummary.FromFileCached` keeps each dump's per-type totals beside it, so a series that grows
+(an hourly soak test) is compared again without reading every dump in full. The same comparison
+from a shell: `memory-introspect diff <dumps...> --out report.md`.
+
 ### Why did the app freeze? Monitoring GC pauses
 
 `StartGcPauseMonitorAsync` keeps a cheap EventPipe session open (GC events at Informational
@@ -365,7 +403,7 @@ var trace = await introspector.CollectTraceAsync(pid, new TraceCollectionOptions
 
 ### Analyzing the Output
 
-The resulting `.gcdump` and `.nettrace` files can be opened in:
+Compare `.gcdump` files with `HeapDiff` (above), or open the resulting `.gcdump` and `.nettrace` files in:
 
   * **Visual Studio**
   * **[PerfView](https://github.com/microsoft/perfview)**
@@ -407,6 +445,7 @@ its options, and worked examples. If the project referencing `Memory.Introspect`
     offline-reports.md           self-tracing.md             large-processes.md
     diagnostic-ports.md          diagnostics-endpoint.md     ci-and-tests.md
     gc-pauses.md                 api-reference.md            troubleshooting.md
+    heap-diff.md
 ```
 
 There is nothing to configure. No `.claude` folder means the extraction does nothing, and the
@@ -429,7 +468,7 @@ The plumbing is two files:
 
 The targets *filename* must stay `Memory.Introspect.targets` (= the `<PackageId>`) for NuGet to
 auto-import it; the install folder name is `memory-introspect` (the `name:` in `SKILL.md`) and
-is set by `_SkillsPackageId` inside the targets file.
+is set by `_MISkillsPackageId` inside the targets file.
 
 ### Keeping the skill in sync
 
