@@ -109,9 +109,18 @@ var after = await introspector.CollectMemoryGraphAsync(pid);
 after.SaveToDisk("after.gcdump");
 ```
 
-Open both in PerfView and use **Diff** to get per-type deltas. A type whose count grows across
-dumps taken at the same logical point in a workload is the leak; the reference path in the
-viewer tells you who is holding it.
+Then compare them with `HeapDiff` (`heap-diff.md`): per-type growth, the types that rose
+steadily, and what retains each of them - the referring types and the shortest paths from a GC
+root - in the first and the last dump:
+
+```csharp
+var diff = HeapDiff.CompareFiles(new[] { "baseline.gcdump", "after.gcdump" });
+HeapDiffReport.WriteMarkdown(Console.Out, diff);
+```
+
+A type whose count grows across dumps taken at the same logical point in a workload is the leak;
+the retention path tells you who is holding it. More than two dumps tell a leak from a cache that
+is still filling. PerfView's **Diff** view does the same interactively.
 
 ## Analysing
 

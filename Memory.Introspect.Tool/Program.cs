@@ -7,6 +7,7 @@ const string USAGE = """
 
     Usage:
       memory-introspect [--pid <id>] [--output <folder>]
+      memory-introspect diff <first.gcdump> <second.gcdump> [...]   (see: memory-introspect diff --help)
 
     Options:
       -p, --pid <id>         Start with this process selected as the target.
@@ -18,6 +19,8 @@ const string USAGE = """
     Allocations, GC Pauses and Analyze (reports on an existing .nettrace).
     Keys: Tab moves between controls, F2 runs, F4 cancels, F10 quits.
     """;
+
+if (args.Length > 0 && args[0] == "diff") return DiffCommand.Run(args[1..]);
 
 int?   pid    = null;
 string output = Directory.GetCurrentDirectory();

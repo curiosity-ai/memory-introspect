@@ -41,6 +41,7 @@ internal static class Workload
             Task.Run(() => BlockedOnMres(mres, stop.Token)),
             Task.Run(() => BlockedOnMonitor(stop.Token)),
             Task.Run(() => EmitMilestones(stop.Token)),
+            Task.Run(() => LeakRegistry.Leak(stop.Token)),
         };
 
         try { await Task.Delay(-1, stop.Token); } catch { }
@@ -119,6 +120,37 @@ internal static class Workload
         {
             WorkloadEventSource.Log.Milestone(iteration++, "working");
             Thread.Sleep(250);
+        }
+    }
+}
+
+/// <summary>A record nothing ever lets go of: the leak the heap-diff scenario has to find.</summary>
+internal sealed class LeakedRecord
+{
+    public long   Id;
+    public byte[] Payload;
+}
+
+/// <summary>
+/// A deliberate leak: a static list that only grows, by about 500 records a second. The heap-diff scenario takes dumps a
+/// few seconds apart and expects <see cref="LeakedRecord"/> to be a steady riser retained through <see cref="Records"/>.
+/// </summary>
+internal static class LeakRegistry
+{
+    public static readonly List<LeakedRecord> Records = new();
+
+    internal static void Leak(CancellationToken ct)
+    {
+        long id = 0;
+
+        while (!ct.IsCancellationRequested)
+        {
+            lock (Records)
+            {
+                for (int i = 0; i < 50; i++) Records.Add(new LeakedRecord { Id = id++, Payload = new byte[128] });
+            }
+
+            Thread.Sleep(100);
         }
     }
 }

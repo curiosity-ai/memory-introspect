@@ -40,6 +40,7 @@ process id and returns a result object rather than throwing on failure — check
 | *Where* those allocations come from | Allocation call stacks | `CollectAllocationReportAsync(..., resolveCallStacks: true)` | `references/allocation-call-stacks.md` |
 | What the runtime is doing (GC, JIT, exceptions, contention, your own `EventSource`) | EventPipe trace | `CollectTraceAsync` | `references/trace-collect.md` |
 | What is on the heap right now, and what roots it | GC heap dump (`.gcdump`) | `CollectMemoryGraphAsync` | `references/gc-dump.md` |
+| What grows between heap snapshots, and what holds it (a leak) | Heap diff of `.gcdump` files | `HeapDiff.CompareFiles` | `references/heap-diff.md` |
 | Why the app froze: long GC pauses, explained as they happen | GC pause monitor | `StartGcPauseMonitorAsync` | `references/gc-pauses.md` |
 | Post-mortem state: threads, stacks, exceptions, native memory | Process dump (`.dmp`) | `DumpAsync` | `references/process-dump.md` |
 
@@ -132,6 +133,8 @@ await introspector.DumpAsync(pid, "app.dmp", Dumper.CollectionType.Mini);
 
 **The other artifact types**
 - `references/gc-dump.md` — `.gcdump` heap graphs and leak hunting.
+- `references/heap-diff.md` — comparing `.gcdump` files: growth per type, steady risers, retention
+  paths; `memory-introspect diff`.
 - `references/process-dump.md` — `.dmp` process dumps and the four collection types.
 
 **Putting it in an app**

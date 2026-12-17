@@ -57,6 +57,8 @@ try
 
     await ReportSampleAsync(introspector, currentPid, "child process", logger);
 
+    await Memory.Introspect.Test.HeapDiffScenarios.RunAllAsync(introspector, currentPid, Path.Combine(Directory.GetCurrentDirectory(), $"heap-diff-{DateTimeOffset.UtcNow:yyyy-MM-dd-HH-mm-ss}"), logger);
+
     // dotnet-trace equivalent scenarios against the child process.
     var traceOutputDirectory = Path.Combine(Directory.GetCurrentDirectory(), $"trace-{DateTimeOffset.UtcNow:yyyy-MM-dd-HH-mm-ss}");
     await Memory.Introspect.Test.TraceScenarios.RunAllAsync(introspector, currentPid, traceOutputDirectory, logger);
